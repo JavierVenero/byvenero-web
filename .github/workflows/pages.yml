@@ -1,0 +1,41 @@
+name: Publicar BY VENERO
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Preparar la web aprobada
+        env:
+          TITULAR_WEB: ${{ secrets.TITULAR_WEB }}
+        run: |
+          unzip -q byvenero-publicacion.zip -d dist
+          python3 - <<'PY'
+          import os, json, html
+          from pathlib import Path
+          d=json.loads(os.environ['TITULAR_WEB'])
+          fields=[('Titular',d['nombre']),('NIF',d['nif']),('Dirección',d['direccion'])]
+          p=Path('dist/aviso-legal/index.html')
+          s=p.read_text()
+          assert s.count('<!-- TITULAR_PUBLICO -->')==1
+          block='<h2>Titular del sitio</h2><ul>'+''.join(f'<li><strong>{k}:</strong> {html.escape(v)}</li>' for k,v in fields)+'<li><strong>Contacto:</strong> <a href="mailto:somosbyvenero@gmail.com">somosbyvenero@gmail.com</a></li></ul>'
+          p.write_text(s.replace('<!-- TITULAR_PUBLICO -->',block))
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+          retention-days: 1
+      - uses: actions/deploy-pages@v4
+        id: deploy
